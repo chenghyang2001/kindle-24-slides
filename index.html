@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mastering Claude Code for Office Automation - Slides</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #0f172a; color: #e2e8f0; font-family: 'Segoe UI', system-ui, sans-serif; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+    #header {
+      display: flex; align-items: center; gap: 12px;
+      padding: 10px 16px; background: rgba(0,0,0,0.72);
+      border-bottom: 1px solid #1e293b; flex-shrink: 0;
+    }
+    #title { font-size: 0.85rem; font-weight: 600; color: #e0f2fe; }
+    #counter { font-size: 0.78rem; color: #64748b; margin-left: auto; }
+    #controls { display: flex; gap: 6px; }
+    button {
+      padding: 4px 12px; border-radius: 5px; border: 1px solid #334155;
+      background: transparent; color: #94a3b8; font-size: 0.78rem;
+      cursor: pointer; transition: all 0.15s;
+    }
+    button:hover { background: rgba(255,255,255,0.08); color: #e2e8f0; }
+    button.active { background: #1e3a5f; border-color: #38bdf8; color: #e0f2fe; }
+
+    #main { flex: 1; display: flex; overflow: hidden; }
+
+    #viewer {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      overflow: hidden; background: #080f1a; position: relative; cursor: grab;
+    }
+    #viewer.grabbing { cursor: grabbing; }
+    #slide-img {
+      max-width: 100%; max-height: 100%; object-fit: contain;
+      user-select: none; transition: transform 0.1s;
+      transform-origin: center center;
+    }
+
+    #thumbstrip {
+      width: 140px; overflow-y: auto; background: #0a1525;
+      border-left: 1px solid #1e293b; padding: 8px 6px;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    #thumbstrip::-webkit-scrollbar { width: 4px; }
+    #thumbstrip::-webkit-scrollbar-thumb { background: #334155; border-radius: 2px; }
+    .thumb {
+      border-radius: 4px; border: 2px solid transparent;
+      cursor: pointer; overflow: hidden; flex-shrink: 0;
+      transition: border-color 0.15s;
+    }
+    .thumb:hover { border-color: #475569; }
+    .thumb.active { border-color: #38bdf8; }
+    .thumb img { width: 100%; display: block; }
+    .thumb-label { font-size: 0.6rem; color: #475569; text-align: center; padding: 2px 0; }
+
+    #progressbar {
+      height: 3px; background: #1e293b; flex-shrink: 0;
+    }
+    #progressfill { height: 100%; background: #38bdf8; transition: width 0.3s; }
+  </style>
+</head>
+<body>
+
+<div id="header">
+  <div id="title">📊 Mastering Claude Code for Office Automation</div>
+  <div id="counter">1 / 16</div>
+  <div id="controls">
+    <button id="btn-prev" onclick="go(-1)">◀</button>
+    <button id="btn-auto" onclick="toggleAuto()">▶ Auto</button>
+    <button id="btn-next" onclick="go(1)">▶</button>
+    <button onclick="resetZoom()">⊡ Reset</button>
+  </div>
+</div>
+
+<div id="progressbar"><div id="progressfill"></div></div>
+
+<div id="main">
+  <div id="viewer" id="viewer">
+    <img id="slide-img" src="slide-000.png" draggable="false">
+  </div>
+  <div id="thumbstrip"></div>
+</div>
+
+<script>
+const IMAGES = [
+  'slide-000.png','slide-001.png','slide-002.png','slide-003.png',
+  'slide-004.png','slide-005.png','slide-006.png','slide-007.png',
+  'slide-008.png','slide-009.png','slide-010.png','slide-011.png',
+  'slide-012.png','slide-013.png','slide-014.png','slide-015.png'
+];
+const TOTAL = IMAGES.length;
+let cur = 0, autoTimer = null, scale = 1, panX = 0, panY = 0;
+let dragging = false, dragStartX = 0, dragStartY = 0, panStartX = 0, panStartY = 0;
+
+const img = document.getElementById('slide-img');
+const counter = document.getElementById('counter');
+const fill = document.getElementById('progressfill');
+const viewer = document.getElementById('viewer');
+const btnAuto = document.getElementById('btn-auto');
+
+// 建縮圖
+const strip = document.getElementById('thumbstrip');
+IMAGES.forEach((src, i) => {
+  const div = document.createElement('div');
+  div.className = 'thumb' + (i === 0 ? ' active' : '');
+  div.innerHTML = `<img src="${src}" loading="lazy"><div class="thumb-label">${i + 1}</div>`;
+  div.onclick = () => showSlide(i);
+  strip.appendChild(div);
+});
+
+function showSlide(i) {
+  cur = Math.max(0, Math.min(TOTAL - 1, i));
+  img.src = IMAGES[cur];
+  counter.textContent = `${cur + 1} / ${TOTAL}`;
+  fill.style.width = `${(cur + 1) / TOTAL * 100}%`;
+  document.querySelectorAll('.thumb').forEach((t, j) => t.classList.toggle('active', j === cur));
+  document.querySelectorAll('.thumb')[cur].scrollIntoView({ block: 'nearest' });
+  resetZoom();
+}
+
+function go(d) { showSlide(cur + d); }
+
+function toggleAuto() {
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    autoTimer = null;
+    btnAuto.classList.remove('active');
+    btnAuto.textContent = '▶ Auto';
+  } else {
+    autoTimer = setInterval(() => { if (cur < TOTAL - 1) go(1); else toggleAuto(); }, 4000);
+    btnAuto.classList.add('active');
+    btnAuto.textContent = '⏹ Stop';
+  }
+}
+
+function resetZoom() {
+  scale = 1; panX = 0; panY = 0;
+  img.style.transform = '';
+}
+
+// 鍵盤
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') go(1);
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') go(-1);
+});
+
+// 滾輪縮放
+viewer.addEventListener('wheel', e => {
+  e.preventDefault();
+  scale = Math.max(0.5, Math.min(4, scale - e.deltaY * 0.001));
+  img.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+}, { passive: false });
+
+// 拖曳平移
+viewer.addEventListener('mousedown', e => {
+  dragging = true; dragStartX = e.clientX; dragStartY = e.clientY;
+  panStartX = panX; panStartY = panY;
+  viewer.classList.add('grabbing');
+});
+document.addEventListener('mousemove', e => {
+  if (!dragging) return;
+  panX = panStartX + (e.clientX - dragStartX);
+  panY = panStartY + (e.clientY - dragStartY);
+  img.style.transform = `translate(${panX}px, ${panY}px) scale(${scale})`;
+});
+document.addEventListener('mouseup', () => { dragging = false; viewer.classList.remove('grabbing'); });
+</script>
+</body>
+</html>
