@@ -190,7 +190,7 @@ function toggleAuto() {
     const ch = CHAPTERS[curCh];
     autoTimer = setInterval(() => {
       if (curSlide < ch.count - 1) go(1);
-      else toggleAuto();
+      else showSlide(0);
     }, 4000);
     btnAuto.classList.add('active');
     btnAuto.textContent = '⏹ Stop';
